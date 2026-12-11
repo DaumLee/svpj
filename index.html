@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="description" content="16:9 윷놀이 판 그래픽과 팀별 예비 말, 도·개·걸·윷·모 결과 입력 및 네오 윷놀이 모드를 지원하는 웹 보드" />
+  <meta name="theme-color" content="#111110" />
+  <title>윷놀이 보드 — 클래식 &amp; 네오 윷놀이</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@500&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="viewport-wrap">
+    <div id="stage" class="stage-16-9">
+      <!-- Main Split View: Left Big Board + Right Unified Side Column -->
+      <main class="main-layout">
+        <!-- Left: Large Yutnori Board -->
+        <section class="board-pane" aria-label="윷놀이 판">
+          <svg id="yut-board-svg" viewBox="0 0 800 800" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="윷놀이 판 그래픽"></svg>
+          <div id="board-toast" class="board-toast" aria-live="polite"></div>
+          <button type="button" id="force-end-btn" class="btn-force-end hidden">강제 종료</button>
+        </section>
+
+        <!-- Right: Unified Architectural Side Column -->
+        <aside class="side-pane">
+          <!-- Neo Mode Setup Panel -->
+          <section id="neo-setup-panel" class="neo-setup-panel hidden" aria-label="네오 윷놀이 칸 설정">
+            <div class="neo-header">
+              <h2>네오 윷놀이 칸 설정</h2>
+              <p class="neo-subtitle">왼쪽 판의 칸을 클릭하여 천사 칸과 악마 칸 위치를 지정하세요.</p>
+            </div>
+
+            <div class="neo-tool-cards">
+              <button type="button" id="tool-angel-btn" class="neo-tool-card active" data-tool="angel">
+                <span class="neo-tool-icon angel-icon" aria-hidden="true">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                    <ellipse cx="12" cy="7" rx="7" ry="2.6" fill="#FEF3C7" stroke="#D97706" stroke-width="1.8" />
+                    <path d="M5 13C2.5 11.5 2 14.5 4.5 16.5L8.5 15.5Z" fill="#FFFBEB" stroke="#D97706" stroke-width="1.5" stroke-linejoin="round" />
+                    <path d="M19 13C21.5 11.5 22 14.5 19.5 16.5L15.5 15.5Z" fill="#FFFBEB" stroke="#D97706" stroke-width="1.5" stroke-linejoin="round" />
+                    <circle cx="12" cy="14.5" r="4" fill="#FEF3C7" stroke="#B45309" stroke-width="1.6" />
+                  </svg>
+                </span>
+                <span class="neo-tool-info">
+                  <strong>천사 칸 선택</strong>
+                  <span id="angel-pos-label" class="neo-pos-text">미지정 (도달 시 즉시 완주)</span>
+                </span>
+              </button>
+
+              <button type="button" id="tool-devil-btn" class="neo-tool-card" data-tool="devil">
+                <span class="neo-tool-icon devil-icon" aria-hidden="true">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                    <path d="M6.5 10.5C4.5 7 5.5 4 8.5 6.5L9.5 9.5Z" fill="#B91C1C" stroke="#1A1714" stroke-width="1.6" stroke-linejoin="round" />
+                    <path d="M17.5 10.5C19.5 7 18.5 4 15.5 6.5L14.5 9.5Z" fill="#B91C1C" stroke="#1A1714" stroke-width="1.6" stroke-linejoin="round" />
+                    <circle cx="12" cy="14" r="5" fill="#FEE2E2" stroke="#1A1714" stroke-width="1.7" />
+                    <path d="M10 15.5L14 15.5" stroke="#B91C1C" stroke-width="1.6" stroke-linecap="round" />
+                  </svg>
+                </span>
+                <span class="neo-tool-info">
+                  <strong>악마 칸 선택</strong>
+                  <span id="devil-pos-label" class="neo-pos-text">미지정 (도달 시 사망·예비칸 복귀)</span>
+                </span>
+              </button>
+            </div>
+
+            <p id="neo-hint-text" class="neo-hint-text">출발·도착 칸을 제외한 칸(1~28)을 선택할 수 있습니다.</p>
+
+            <div class="neo-setup-actions">
+              <button type="button" id="neo-back-btn" class="btn btn-secondary">뒤로</button>
+              <button type="button" id="neo-start-btn" class="btn btn-primary" disabled>게임 시작</button>
+            </div>
+          </section>
+
+          <!-- Playing Side Panels (Unified Hairline-Divided Column) -->
+          <div id="playing-panels" class="playing-panels">
+            <!-- Upper-Right: Reserve Pieces -->
+            <section class="reserve-section" aria-label="팀별 예비칸">
+              <div class="section-header-row">
+                <h2>예비칸 (미출발 말)</h2>
+              </div>
+              <div id="reserve-list" class="reserve-list"></div>
+            </section>
+
+            <!-- Lower-Right: Team Select, Yut Result Input, Possible Actions -->
+            <section id="action-panel" class="action-section" aria-label="결과 입력 및 가능한 행동">
+              <div class="control-block">
+                <span class="block-label">팀 선택</span>
+                <div id="team-selector" class="team-selector" role="group" aria-label="팀 선택"></div>
+              </div>
+
+              <div class="control-block">
+                <span class="block-label">윷 결과 입력</span>
+                <div id="yut-buttons" class="yut-buttons" role="group" aria-label="윷 결과">
+                  <button type="button" class="yut-btn" data-roll="1">도 <small>1</small></button>
+                  <button type="button" class="yut-btn" data-roll="2">개 <small>2</small></button>
+                  <button type="button" class="yut-btn" data-roll="3">걸 <small>3</small></button>
+                  <button type="button" class="yut-btn" data-roll="4">윷 <small>4</small></button>
+                  <button type="button" class="yut-btn" data-roll="5">모 <small>5</small></button>
+                </div>
+              </div>
+
+              <div class="queued-rolls-section">
+                <div class="queued-header">
+                  <div class="queued-title-group">
+                    <span class="block-label">쌓인 행동</span>
+                    <span id="actions-team-badge" class="actions-team-badge">1팀</span>
+                  </div>
+                  <button type="button" id="clear-rolls-btn" class="clear-rolls-btn hidden">초기화</button>
+                </div>
+                <div id="queued-rolls-list" class="queued-rolls-list">
+                  <span class="queued-empty">도·개·걸·윷·모를 눌러 행동을 쌓으세요.</span>
+                </div>
+              </div>
+
+              <div class="target-confirm-section">
+                <div id="target-confirm-body" class="target-confirm-body">
+                  <div class="actions-empty">도·개·걸·윷·모를 쌓은 뒤 왼쪽 판에서 이동할 칸을 클릭하세요.</div>
+                </div>
+              </div>
+
+              <div class="panel-footer">
+                <button type="button" id="undo-btn" class="btn btn-subtle" disabled>↩ 되돌리기</button>
+                <button type="button" id="reset-btn" class="btn btn-subtle">처음으로</button>
+              </div>
+            </section>
+          </div>
+        </aside>
+      </main>
+
+      <!-- Initial Setup Overlay -->
+      <div id="setup-overlay" class="overlay-backdrop" role="dialog" aria-modal="true" aria-labelledby="setup-title">
+        <div class="modal-card setup-card">
+          <div class="modal-head">
+            <h1 id="setup-title" class="modal-title">설정</h1>
+          </div>
+
+          <div class="setup-group">
+            <label class="setup-label">팀 수</label>
+            <div id="setup-team-count" class="option-pills" role="group" aria-label="팀 개수">
+              <button type="button" class="option-pill" data-value="1">1팀</button>
+              <button type="button" class="option-pill active" data-value="2">2팀</button>
+              <button type="button" class="option-pill" data-value="3">3팀</button>
+              <button type="button" class="option-pill" data-value="4">4팀</button>
+            </div>
+            <div id="setup-team-preview" class="team-color-preview"></div>
+          </div>
+
+          <div class="setup-group">
+            <label class="setup-label">팀당 말 개수</label>
+            <div id="setup-piece-count" class="option-pills" role="group" aria-label="말 개수">
+              <button type="button" class="option-pill" data-value="1">1개</button>
+              <button type="button" class="option-pill" data-value="2">2개</button>
+              <button type="button" class="option-pill" data-value="3">3개</button>
+              <button type="button" class="option-pill active" data-value="4">4개</button>
+              <button type="button" class="option-pill" data-value="5">5개</button>
+              <button type="button" class="option-pill" data-value="6">6개</button>
+            </div>
+          </div>
+
+          <div class="setup-group">
+            <label class="setup-label">게임 모드</label>
+            <div id="setup-mode" class="mode-cards" role="group" aria-label="게임 모드">
+              <button type="button" class="mode-card active" data-value="classic">
+                <strong>클래식 모드</strong>
+              </button>
+              <button type="button" class="mode-card" data-value="neo">
+                <strong>네오 윷놀이 모드</strong>
+              </button>
+            </div>
+          </div>
+
+          <button type="button" id="setup-start-btn" class="btn btn-primary btn-lg">게임 시작</button>
+        </div>
+      </div>
+
+      <!-- Game Over Scoreboard Overlay -->
+      <div id="scoreboard-overlay" class="overlay-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="scoreboard-title">
+        <div class="modal-card scoreboard-card">
+          <div class="modal-head">
+            <h2 id="scoreboard-title" class="modal-title">최종 스코어보드</h2>
+          </div>
+          <div id="scoreboard-list" class="scoreboard-list"></div>
+          <div class="scoreboard-actions">
+            <button type="button" id="replay-new-btn" class="btn btn-secondary">처음으로</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Force End Confirmation Overlay -->
+      <div id="force-end-overlay" class="overlay-backdrop hidden" role="alertdialog" aria-modal="true" aria-labelledby="force-end-title" aria-describedby="force-end-desc">
+        <div class="modal-card confirm-card">
+          <div class="modal-head">
+            <h2 id="force-end-title" class="modal-title">게임 강제 종료</h2>
+          </div>
+          <p id="force-end-desc" class="confirm-desc">진행 중인 게임을 종료하고 처음 설정 화면으로 돌아갑니다.<br />현재 게임 상태는 모두 초기화됩니다.</p>
+          <div class="confirm-actions">
+            <button type="button" id="force-end-no-btn" class="btn btn-secondary">아니오</button>
+            <button type="button" id="force-end-yes-btn" class="btn btn-danger">예</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/board.js"></script>
+  <script src="js/game.js"></script>
+  <script src="js/renderer.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
