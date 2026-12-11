@@ -20,8 +20,11 @@
   var lastMoveNode = null;
   var lastMoveTeamId = null;
   var toastTimer = null;
+  var currentTheme = 'light';
 
   // DOM References
+  var themeToggleBtn = document.getElementById('theme-toggle-btn');
+  var themeColorMeta = document.querySelector('meta[name="theme-color"]');
   var setupOverlay = document.getElementById('setup-overlay');
   var setupTeamCount = document.getElementById('setup-team-count');
   var setupPieceCount = document.getElementById('setup-piece-count');
@@ -41,12 +44,10 @@
   var reserveListEl = document.getElementById('reserve-list');
   var teamSelectorEl = document.getElementById('team-selector');
   var yutButtonsEl = document.getElementById('yut-buttons');
-  var actionsTeamBadgeEl = document.getElementById('actions-team-badge');
   var clearRollsBtn = document.getElementById('clear-rolls-btn');
   var queuedRollsListEl = document.getElementById('queued-rolls-list');
   var targetConfirmBodyEl = document.getElementById('target-confirm-body');
   var undoBtn = document.getElementById('undo-btn');
-  var resetBtn = document.getElementById('reset-btn');
 
   var boardSvg = document.getElementById('yut-board-svg');
   var boardToastEl = document.getElementById('board-toast');
@@ -61,6 +62,36 @@
   var forceEndYesBtn = document.getElementById('force-end-yes-btn');
 
   var STORAGE_KEY = 'yutnori_board_state_v1';
+  var THEME_STORAGE_KEY = 'yutnori_theme_v1';
+
+  function applyTheme(theme) {
+    currentTheme = theme === 'dark' ? 'dark' : 'light';
+    if (currentTheme === 'dark') {
+      document.documentElement.setAttribute('data-theme', 'dark');
+    } else {
+      document.documentElement.removeAttribute('data-theme');
+    }
+    if (themeToggleBtn) {
+      themeToggleBtn.setAttribute('aria-pressed', String(currentTheme === 'dark'));
+    }
+    if (themeColorMeta) {
+      themeColorMeta.setAttribute('content', currentTheme === 'dark' ? '#090908' : '#111110');
+    }
+    try {
+      window.localStorage.setItem(THEME_STORAGE_KEY, currentTheme);
+    } catch (err) {
+      // Ignore storage errors
+    }
+  }
+
+  function loadTheme() {
+    try {
+      var saved = window.localStorage.getItem(THEME_STORAGE_KEY);
+      applyTheme(saved === 'dark' ? 'dark' : 'light');
+    } catch (err) {
+      applyTheme('light');
+    }
+  }
 
   function saveState() {
     try {
@@ -91,7 +122,7 @@
       var parsed = JSON.parse(raw);
       if (!parsed || parsed.version !== 1 || !parsed.gameState) return false;
       if (parsed.setupState && typeof parsed.setupState === 'object') {
-        if (parsed.setupState.teamCount >= 1 && parsed.setupState.teamCount <= 4) {
+        if (parsed.setupState.teamCount >= 2 && parsed.setupState.teamCount <= 4) {
           setupState.teamCount = Number(parsed.setupState.teamCount);
         }
         if (parsed.setupState.piecesPerTeam >= 1 && parsed.setupState.piecesPerTeam <= 6) {
@@ -166,9 +197,9 @@
 
       if (game.state.phase !== 'playing') return;
 
-      if (game.state.pendingRolls.length === 0) {
+      if (!game.hasUnusedRolls()) {
         clearTargetSelection();
-        showToast('먼저 도·개·걸·윷·모를 눌러 행동을 쌓으세요.');
+        showToast('먼저 도·개·걸·윷·모·백도를 눌러 행동을 쌓으세요.');
         renderAll();
         return;
       }
@@ -213,11 +244,12 @@
 
   function applyTeamCSSVariables(teamId) {
     var theme = game.getTeamTheme(teamId);
+    var isDark = currentTheme === 'dark';
     var root = document.documentElement;
     root.style.setProperty('--team-main', theme.main);
-    root.style.setProperty('--team-soft', theme.soft);
+    root.style.setProperty('--team-soft', isDark ? theme.darkSoft : theme.soft);
     root.style.setProperty('--team-border', theme.border);
-    root.style.setProperty('--team-text', theme.text);
+    root.style.setProperty('--team-text', isDark ? theme.darkText : theme.text);
     root.style.setProperty('--team-solid-text', theme.solidText);
   }
 
@@ -282,7 +314,7 @@
         var row = document.createElement('div');
         row.className = 'reserve-row' + (isActive ? ' active' : '') + (team.rank !== null ? ' finished' : '');
         row.style.setProperty('--row-main', theme.main);
-        row.style.setProperty('--row-soft', theme.soft);
+        row.style.setProperty('--row-soft', currentTheme === 'dark' ? theme.darkSoft : theme.soft);
         row.style.setProperty('--row-border', theme.border);
         row.style.setProperty('--row-solid-text', theme.solidText);
 
@@ -346,9 +378,9 @@
         btn.type = 'button';
         btn.className = 'team-pill' + (team.id === game.state.selectedTeamId && team.rank === null ? ' active' : '');
         btn.style.setProperty('--pill-main', theme.main);
-        btn.style.setProperty('--pill-soft', theme.soft);
+        btn.style.setProperty('--pill-soft', currentTheme === 'dark' ? theme.darkSoft : theme.soft);
         btn.style.setProperty('--pill-border', theme.border);
-        btn.style.setProperty('--pill-text', theme.text);
+        btn.style.setProperty('--pill-text', currentTheme === 'dark' ? theme.darkText : theme.text);
         btn.style.setProperty('--pill-solid-text', theme.solidText);
         btn.disabled = team.rank !== null;
         btn.textContent = team.rank !== null ? team.name + ' (' + team.rank + '위)' : team.name;
@@ -362,55 +394,70 @@
     }
   }
 
-  function renderQueuedRolls() {
-    var selectedTeam = game.state.teams[game.state.selectedTeamId];
-    if (selectedTeam) {
-      actionsTeamBadgeEl.textContent = selectedTeam.name + ' (' + selectedTeam.colorName + ')';
-    }
+  function createCheckmarkSVG() {
+    var ns = 'http://www.w3.org/2000/svg';
+    var svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 16 16');
+    svg.setAttribute('aria-hidden', 'true');
+    var path = document.createElementNS(ns, 'path');
+    path.setAttribute('d', 'M3.5 8.5L6.5 11.5L12.5 4.5');
+    path.setAttribute('fill', 'none');
+    path.setAttribute('stroke', 'currentColor');
+    path.setAttribute('stroke-width', '2.5');
+    path.setAttribute('stroke-linecap', 'round');
+    path.setAttribute('stroke-linejoin', 'round');
+    svg.appendChild(path);
+    return svg;
+  }
 
+  function renderQueuedRolls() {
     while (queuedRollsListEl.firstChild) {
       queuedRollsListEl.removeChild(queuedRollsListEl.firstChild);
     }
 
     var pending = game.state.pendingRolls;
-    clearRollsBtn.classList.toggle('hidden', pending.length === 0);
+    clearRollsBtn.classList.toggle('hidden', !game.hasUnusedRolls());
 
     if (pending.length === 0) {
-      var emptySpan = document.createElement('span');
-      emptySpan.className = 'queued-empty';
-      emptySpan.textContent = '도·개·걸·윷·모를 눌러 행동을 쌓으세요.';
-      queuedRollsListEl.appendChild(emptySpan);
       return;
     }
 
     for (var i = 0; i < pending.length; i++) {
       (function (entry) {
         var chip = document.createElement('span');
-        chip.className = 'queued-roll-chip';
+        chip.className = 'queued-roll-chip' + (entry.used ? ' is-used' : '');
 
         var txt = document.createElement('span');
-        txt.textContent = Game.ROLL_NAMES[entry.roll] + '(' + entry.roll + ')';
-
-        var removeBtn = document.createElement('button');
-        removeBtn.type = 'button';
-        removeBtn.className = 'queued-roll-remove';
-        removeBtn.setAttribute('aria-label', Game.ROLL_NAMES[entry.roll] + ' 삭제');
-        removeBtn.textContent = '×';
-        removeBtn.addEventListener('click', function () {
-          game.removeRoll(entry.id);
-          if (selectedTargetNode !== null) {
-            var remainingCandidates = game.getActionsForTarget(game.state.selectedTeamId, selectedTargetNode);
-            if (remainingCandidates.length === 0) {
-              clearTargetSelection();
-            } else if (selectedCandidateIdx >= remainingCandidates.length) {
-              selectedCandidateIdx = 0;
-            }
-          }
-          renderAll();
-        });
-
+        txt.textContent = Game.ROLL_NAMES[entry.roll];
         chip.appendChild(txt);
-        chip.appendChild(removeBtn);
+
+        if (entry.used) {
+          var checkBadge = document.createElement('span');
+          checkBadge.className = 'queued-roll-check';
+          checkBadge.setAttribute('aria-label', '사용 완료');
+          checkBadge.appendChild(createCheckmarkSVG());
+          chip.appendChild(checkBadge);
+        } else {
+          var removeBtn = document.createElement('button');
+          removeBtn.type = 'button';
+          removeBtn.className = 'queued-roll-remove';
+          removeBtn.setAttribute('aria-label', Game.ROLL_NAMES[entry.roll] + ' 삭제');
+          removeBtn.textContent = '×';
+          removeBtn.addEventListener('click', function () {
+            game.removeRoll(entry.id);
+            if (selectedTargetNode !== null) {
+              var remainingCandidates = game.getActionsForTarget(game.state.selectedTeamId, selectedTargetNode);
+              if (remainingCandidates.length === 0) {
+                clearTargetSelection();
+              } else if (selectedCandidateIdx >= remainingCandidates.length) {
+                selectedCandidateIdx = 0;
+              }
+            }
+            renderAll();
+          });
+          chip.appendChild(removeBtn);
+        }
+
         queuedRollsListEl.appendChild(chip);
       })(pending[i]);
     }
@@ -454,10 +501,10 @@
       targetConfirmBodyEl.removeChild(targetConfirmBodyEl.firstChild);
     }
 
-    if (game.state.pendingRolls.length === 0) {
+    if (!game.hasUnusedRolls()) {
       var emptyMsg = document.createElement('div');
       emptyMsg.className = 'actions-empty';
-      emptyMsg.textContent = '도·개·걸·윷·모를 쌓은 뒤 왼쪽 판에서 이동할 칸을 클릭하세요.';
+      emptyMsg.textContent = '이동할 칸을 클릭하세요.';
       targetConfirmBodyEl.appendChild(emptyMsg);
       return;
     }
@@ -473,7 +520,7 @@
     if (selectedTargetNode === null || candidates.length === 0) {
       var promptMsg = document.createElement('div');
       promptMsg.className = 'actions-empty';
-      promptMsg.textContent = '이동할 목표 칸을 왼쪽 윷놀이 판에서 클릭하세요.';
+      promptMsg.textContent = '이동할 칸을 클릭하세요.';
       targetConfirmBodyEl.appendChild(promptMsg);
       return;
     }
@@ -508,7 +555,7 @@
 
     var sub = document.createElement('div');
     sub.className = 'target-summary-sub';
-    sub.textContent = Game.ROLL_NAMES[activeCandidate.roll] + '(' + activeCandidate.roll + '칸) 소모';
+    sub.textContent = Game.ROLL_NAMES[activeCandidate.roll] + ' 소모';
 
     card.appendChild(summaryTop);
     card.appendChild(sub);
@@ -572,9 +619,9 @@
 
       var row = document.createElement('div');
       row.className = 'scoreboard-row';
-      row.style.setProperty('--row-soft', theme.soft);
+      row.style.setProperty('--row-soft', currentTheme === 'dark' ? theme.darkSoft : theme.soft);
       row.style.setProperty('--row-border', theme.border);
-      row.style.setProperty('--row-text', theme.text);
+      row.style.setProperty('--row-text', currentTheme === 'dark' ? theme.darkText : theme.text);
 
       var left = document.createElement('div');
       left.className = 'scoreboard-left';
@@ -643,7 +690,8 @@
       selectedTargetNode: selectedTargetNode,
       selectedAction: selectedAction,
       lastMoveNode: lastMoveNode,
-      lastMoveTeamId: lastMoveTeamId
+      lastMoveTeamId: lastMoveTeamId,
+      isDark: currentTheme === 'dark'
     });
     lastMoveNode = null;
     lastMoveTeamId = null;
@@ -658,7 +706,7 @@
       renderTeamSelector();
       renderQueuedRolls();
       renderTargetConfirm(targetCandidates);
-      undoBtn.disabled = game.state.history.length === 0;
+      undoBtn.disabled = !game.canUndo();
       if (phase === 'gameover') {
         renderScoreboard();
       }
@@ -755,14 +803,6 @@
     }
   });
 
-  resetBtn.addEventListener('click', function () {
-    if (game.state.phase === 'playing') {
-      openForceEndModal();
-    } else {
-      resetGameCompletely();
-    }
-  });
-
   forceEndBtn.addEventListener('click', function () {
     openForceEndModal();
   });
@@ -792,7 +832,14 @@
     resetGameCompletely();
   });
 
-  // Restore saved state (if any) and initial render
+  // Wire Theme Toggle
+  themeToggleBtn.addEventListener('click', function () {
+    applyTheme(currentTheme === 'dark' ? 'light' : 'dark');
+    renderAll();
+  });
+
+  // Restore theme, saved game state (if any), and initial render
+  loadTheme();
   loadState();
   syncSetupControlsUI();
   renderAll();

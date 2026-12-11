@@ -82,14 +82,58 @@
     return svg;
   }
 
-  function drawAngelMarker(layer, node) {
+  var LIGHT_BOARD = {
+    ground: '#EFE4CF',
+    innerBorder: 'rgba(26, 23, 20, 0.14)',
+    track: '#2F241B',
+    outerArrow: '#5C4936',
+    shortcutArrow: '#9A5B13',
+    nodeFill: '#FAF6EE',
+    nodeStroke: '#2F241B',
+    specialOuterStroke: '#2F241B',
+    specialInnerFill: '#EADCC3',
+    specialInnerStroke: '#6B563F',
+    startInnerFill: '#FDE68A',
+    startText: '#1A1714',
+    compassStroke: '#8B7355',
+    badgeBg: '#1A1714',
+    badgeStroke: '#FAF8F4',
+    badgeText: '#FAF8F4',
+    hoverStroke: '#1A1714',
+    pillStroke: '#1A1714',
+    shadowFill: 'rgba(26, 23, 20, 0.2)'
+  };
+
+  var DARK_BOARD = {
+    ground: '#1C1A17',
+    innerBorder: 'rgba(242, 239, 233, 0.14)',
+    track: '#8F8476',
+    outerArrow: '#B8ACA0',
+    shortcutArrow: '#F59E0B',
+    nodeFill: '#282521',
+    nodeStroke: '#CFC6BA',
+    specialOuterStroke: '#DFD7CC',
+    specialInnerFill: '#38332D',
+    specialInnerStroke: '#9B8F80',
+    startInnerFill: '#523E14',
+    startText: '#FEF3C7',
+    compassStroke: '#A69A8A',
+    badgeBg: '#F2EFE9',
+    badgeStroke: '#1A1714',
+    badgeText: '#1A1714',
+    hoverStroke: '#F2EFE9',
+    pillStroke: 'rgba(242, 239, 233, 0.65)',
+    shadowFill: 'rgba(0, 0, 0, 0.45)'
+  };
+
+  function drawAngelMarker(layer, node, isDark) {
     var g = el('g', { class: 'neo-marker-angel', 'pointer-events': 'none' });
     g.appendChild(el('circle', {
       cx: node.x,
       cy: node.y,
       r: 33,
-      fill: 'rgba(217, 119, 6, 0.14)',
-      stroke: '#D97706',
+      fill: isDark ? 'rgba(245, 158, 11, 0.18)' : 'rgba(217, 119, 6, 0.14)',
+      stroke: isDark ? '#F59E0B' : '#D97706',
       'stroke-width': 2.2,
       'stroke-dasharray': '4 3'
     }));
@@ -125,8 +169,8 @@
       width: 32,
       height: 16,
       rx: 8,
-      fill: '#FEF3C7',
-      stroke: '#B45309',
+      fill: isDark ? '#78350F' : '#FEF3C7',
+      stroke: isDark ? '#F59E0B' : '#B45309',
       'stroke-width': 1.3
     }));
     var labelTxt = el('text', {
@@ -135,37 +179,37 @@
       'text-anchor': 'middle',
       'font-size': 10.5,
       'font-weight': 700,
-      fill: '#78350F'
+      fill: isDark ? '#FEF3C7' : '#78350F'
     });
     labelTxt.textContent = '천사';
     g.appendChild(labelTxt);
     layer.appendChild(g);
   }
 
-  function drawDevilMarker(layer, node) {
+  function drawDevilMarker(layer, node, isDark) {
     // Obsidian Crimson palette (zero violet/purple)
     var g = el('g', { class: 'neo-marker-devil', 'pointer-events': 'none' });
     g.appendChild(el('circle', {
       cx: node.x,
       cy: node.y,
       r: 33,
-      fill: 'rgba(185, 28, 28, 0.14)',
-      stroke: '#B91C1C',
+      fill: isDark ? 'rgba(239, 68, 68, 0.2)' : 'rgba(185, 28, 28, 0.14)',
+      stroke: isDark ? '#EF4444' : '#B91C1C',
       'stroke-width': 2.2,
       'stroke-dasharray': '4 3'
     }));
 
     g.appendChild(el('path', {
       d: 'M ' + (node.x - 13) + ' ' + (node.y - 18) + ' Q ' + (node.x - 19) + ' ' + (node.y - 34) + ' ' + (node.x - 5) + ' ' + (node.y - 23) + ' Z',
-      fill: '#B91C1C',
-      stroke: INK,
+      fill: '#DC2626',
+      stroke: isDark ? '#F2EFE9' : INK,
       'stroke-width': 1.8,
       'stroke-linejoin': 'round'
     }));
     g.appendChild(el('path', {
       d: 'M ' + (node.x + 13) + ' ' + (node.y - 18) + ' Q ' + (node.x + 19) + ' ' + (node.y - 34) + ' ' + (node.x + 5) + ' ' + (node.y - 23) + ' Z',
-      fill: '#B91C1C',
-      stroke: INK,
+      fill: '#DC2626',
+      stroke: isDark ? '#F2EFE9' : INK,
       'stroke-width': 1.8,
       'stroke-linejoin': 'round'
     }));
@@ -176,8 +220,8 @@
       width: 32,
       height: 16,
       rx: 8,
-      fill: '#FEE2E2',
-      stroke: INK,
+      fill: isDark ? '#7F1D1D' : '#FEE2E2',
+      stroke: isDark ? '#EF4444' : INK,
       'stroke-width': 1.3
     }));
     var labelTxt = el('text', {
@@ -186,15 +230,72 @@
       'text-anchor': 'middle',
       'font-size': 10.5,
       'font-weight': 700,
-      fill: '#7F1D1D'
+      fill: isDark ? '#FEE2E2' : '#7F1D1D'
     });
     labelTxt.textContent = '악마';
     g.appendChild(labelTxt);
     layer.appendChild(g);
   }
 
+  var OUTER_ARROWS = [
+    [0, 1], [1, 2], [2, 3], [3, 4], [4, 5],
+    [6, 7], [7, 8], [8, 9], [9, 10],
+    [11, 12], [12, 13], [13, 14], [14, 15],
+    [15, 16], [16, 17], [17, 18], [18, 19], [19, 0]
+  ];
+
+  var SHORTCUT_ARROWS = [
+    [5, 20], [20, 21], [21, 22],
+    [23, 24], [24, 15],
+    [10, 25], [25, 26], [26, 22],
+    [22, 27], [27, 28], [28, 0]
+  ];
+
+  function drawDirectionArrow(layer, fromId, toId, fillColor, strokeColor) {
+    var a = Board.getNode(fromId);
+    var b = Board.getNode(toId);
+    if (!a || !b) return;
+    var dx = b.x - a.x;
+    var dy = b.y - a.y;
+    var len = Math.sqrt(dx * dx + dy * dy);
+    if (!len) return;
+    var ux = dx / len;
+    var uy = dy / len;
+    var px = -uy;
+    var py = ux;
+
+    // Slight bias away from special corners when departing 0, 5, 10, 15, 22
+    var t = a.special ? 0.54 : (b.special ? 0.46 : 0.5);
+    var mx = a.x + dx * t;
+    var my = a.y + dy * t;
+
+    var tipX = mx + ux * 8.5;
+    var tipY = my + uy * 8.5;
+    var backX = mx - ux * 6.5;
+    var backY = my - uy * 6.5;
+    var notchX = mx - ux * 3;
+    var notchY = my - uy * 3;
+    var wing = 6.8;
+
+    var pts = [
+      (tipX).toFixed(1) + ',' + (tipY).toFixed(1),
+      (backX + px * wing).toFixed(1) + ',' + (backY + py * wing).toFixed(1),
+      (notchX).toFixed(1) + ',' + (notchY).toFixed(1),
+      (backX - px * wing).toFixed(1) + ',' + (backY - py * wing).toFixed(1)
+    ].join(' ');
+
+    layer.appendChild(el('polygon', {
+      points: pts,
+      fill: fillColor,
+      stroke: strokeColor || '#EFE4CF',
+      'stroke-width': 1.2,
+      'stroke-linejoin': 'round'
+    }));
+  }
+
   function createRenderer(svgEl, handlers) {
     var previewLayer = null;
+    var lastIsDark = false;
 
     function renderBoard(gameState, options) {
       options = options || {};
@@ -203,6 +304,9 @@
       var selectedAction = options.selectedAction || null;
       var lastMoveNode = options.lastMoveNode !== undefined ? options.lastMoveNode : null;
       var lastMoveTeamId = options.lastMoveTeamId !== undefined ? options.lastMoveTeamId : null;
+      var isDark = Boolean(options.isDark);
+      lastIsDark = isDark;
+      var palette = isDark ? DARK_BOARD : LIGHT_BOARD;
       var activeTheme = Game.TEAM_THEMES[gameState.selectedTeamId] || Game.TEAM_THEMES[0];
 
       var interactiveNeo = gameState.phase === 'neo-setup';
@@ -212,14 +316,14 @@
         svgEl.removeChild(svgEl.firstChild);
       }
 
-      // Matte Hanji / Birch board ground
+      // Board ground
       svgEl.appendChild(el('rect', {
         x: 0,
         y: 0,
         width: 800,
         height: 800,
         rx: 20,
-        fill: '#EFE4CF'
+        fill: palette.ground
       }));
 
       // Engraved inner hairline border
@@ -230,13 +334,13 @@
         height: 752,
         rx: 12,
         fill: 'none',
-        stroke: 'rgba(26, 23, 20, 0.14)',
+        stroke: palette.innerBorder,
         'stroke-width': 1.5
       }));
 
-      // Board tracks (Dark Walnut)
+      // Board tracks
       var linesLayer = el('g', { class: 'board-lines', 'pointer-events': 'none' });
-      var trackColor = '#2F241B';
+      var trackColor = palette.track;
 
       linesLayer.appendChild(el('rect', {
         x: 90,
@@ -256,17 +360,17 @@
         x1: 710, y1: 90, x2: 90, y2: 710,
         stroke: trackColor, 'stroke-width': 4.5, 'stroke-linecap': 'round'
       }));
-
-      // Subtle directional arrow near 0 -> 1 (counter-clockwise)
-      linesLayer.appendChild(el('path', {
-        d: 'M 744 674 L 744 628 M 738 638 L 744 627 L 750 638',
-        stroke: '#7A6855',
-        'stroke-width': 2.5,
-        'stroke-linecap': 'round',
-        'stroke-linejoin': 'round',
-        fill: 'none'
-      }));
       svgEl.appendChild(linesLayer);
+
+      // Directional flow arrows (corners 5, 10 and center 22 strictly point into shortcuts)
+      var arrowsLayer = el('g', { class: 'board-arrows', 'pointer-events': 'none' });
+      for (var oa = 0; oa < OUTER_ARROWS.length; oa++) {
+        drawDirectionArrow(arrowsLayer, OUTER_ARROWS[oa][0], OUTER_ARROWS[oa][1], palette.outerArrow, palette.ground);
+      }
+      for (var sa = 0; sa < SHORTCUT_ARROWS.length; sa++) {
+        drawDirectionArrow(arrowsLayer, SHORTCUT_ARROWS[sa][0], SHORTCUT_ARROWS[sa][1], palette.shortcutArrow, palette.ground);
+      }
+      svgEl.appendChild(arrowsLayer);
 
       // Nodes base layer (visual circles)
       var nodesLayer = el('g', { class: 'board-nodes', 'pointer-events': 'none' });
@@ -277,23 +381,23 @@
             cx: node.x,
             cy: node.y,
             r: 29,
-            fill: '#FAF6EE',
-            stroke: trackColor,
+            fill: palette.nodeFill,
+            stroke: palette.specialOuterStroke,
             'stroke-width': 3.5
           }));
           nodesLayer.appendChild(el('circle', {
             cx: node.x,
             cy: node.y,
             r: 20,
-            fill: node.id === 0 ? '#FDE68A' : '#EADCC3',
-            stroke: '#6B563F',
+            fill: node.id === 0 ? palette.startInnerFill : palette.specialInnerFill,
+            stroke: palette.specialInnerStroke,
             'stroke-width': 1.8
           }));
           if (node.id === 22) {
             nodesLayer.appendChild(el('polygon', {
               points: node.x + ',' + (node.y - 7) + ' ' + (node.x + 7) + ',' + node.y + ' ' + node.x + ',' + (node.y + 7) + ' ' + (node.x - 7) + ',' + node.y,
               fill: 'none',
-              stroke: '#8B7355',
+              stroke: palette.compassStroke,
               'stroke-width': 1.4
             }));
           }
@@ -302,8 +406,8 @@
             cx: node.x,
             cy: node.y,
             r: 18,
-            fill: '#FAF6EE',
-            stroke: trackColor,
+            fill: palette.nodeFill,
+            stroke: palette.nodeStroke,
             'stroke-width': 3.2
           }));
         }
@@ -315,7 +419,7 @@
             'text-anchor': 'middle',
             'font-size': 12.5,
             'font-weight': 700,
-            fill: INK
+            fill: palette.startText
           });
           startTxt.textContent = '출발';
           nodesLayer.appendChild(startTxt);
@@ -336,8 +440,8 @@
             cx: rNode.x,
             cy: rNode.y,
             r: rNode.special ? 34 : 24,
-            fill: activeTheme.soft,
-            'fill-opacity': 0.5,
+            fill: isDark ? activeTheme.darkSoft : activeTheme.soft,
+            'fill-opacity': isDark ? 0.8 : 0.5,
             stroke: activeTheme.main,
             'stroke-width': 2.6,
             'stroke-dasharray': '5 3'
@@ -351,7 +455,7 @@
               height: 20,
               rx: 10,
               fill: activeTheme.main,
-              stroke: INK,
+              stroke: palette.pillStroke,
               'stroke-width': 1.5
             }));
             var finishHint = el('text', {
@@ -373,10 +477,10 @@
       var neoLayer = el('g', { class: 'neo-markers-layer', 'pointer-events': 'none' });
       if (gameState.config.mode === 'neo') {
         if (gameState.config.angelNode !== null) {
-          drawAngelMarker(neoLayer, Board.getNode(gameState.config.angelNode));
+          drawAngelMarker(neoLayer, Board.getNode(gameState.config.angelNode), isDark);
         }
         if (gameState.config.devilNode !== null) {
-          drawDevilMarker(neoLayer, Board.getNode(gameState.config.devilNode));
+          drawDevilMarker(neoLayer, Board.getNode(gameState.config.devilNode), isDark);
         }
       }
       svgEl.appendChild(neoLayer);
@@ -387,7 +491,7 @@
         if (rippleTarget) {
           var rippleColor = lastMoveTeamId !== null && Game.TEAM_THEMES[lastMoveTeamId]
             ? Game.TEAM_THEMES[lastMoveTeamId].main
-            : INK;
+            : palette.hoverStroke;
           svgEl.appendChild(el('circle', {
             cx: rippleTarget.x,
             cy: rippleTarget.y,
@@ -426,7 +530,7 @@
           cy: pNode.y + 8,
           rx: 13.5,
           ry: 5.5,
-          fill: 'rgba(26, 23, 20, 0.2)'
+          fill: palette.shadowFill
         }));
 
         for (var c = 0; c < stack.count; c++) {
@@ -441,8 +545,8 @@
             cx: badgeX,
             cy: badgeY,
             r: 10,
-            fill: INK,
-            stroke: '#FAF8F4',
+            fill: palette.badgeBg,
+            stroke: palette.badgeStroke,
             'stroke-width': 1.5
           }));
           var countTxt = el('text', {
@@ -451,7 +555,7 @@
             'text-anchor': 'middle',
             'font-size': 10.5,
             'font-weight': 700,
-            fill: '#FAF8F4'
+            fill: palette.badgeText
           });
           countTxt.textContent = '×' + stack.count;
           pieceGroup.appendChild(countTxt);
@@ -481,7 +585,7 @@
               cy: hNode.y,
               r: hNode.special ? 35 : 26,
               fill: 'transparent',
-              stroke: interactiveNeo ? INK : activeTheme.main,
+              stroke: interactiveNeo ? palette.hoverStroke : activeTheme.main,
               'stroke-width': 2.6,
               opacity: 0,
               class: 'node-hover-ring'
@@ -517,6 +621,7 @@
       }
       if (!action) return;
 
+      var palette = lastIsDark ? DARK_BOARD : LIGHT_BOARD;
       var theme = Game.TEAM_THEMES[action.teamId];
       var points = [];
 
@@ -566,7 +671,7 @@
             cy: midNode.y,
             r: 5,
             fill: theme.main,
-            stroke: '#FAF8F4',
+            stroke: palette.badgeStroke,
             'stroke-width': 1.5
           }));
         }
@@ -589,7 +694,7 @@
           height: 22,
           rx: 11,
           fill: theme.main,
-          stroke: INK,
+          stroke: palette.pillStroke,
           'stroke-width': 1.6
         }));
         var txt = el('text', {
@@ -609,8 +714,8 @@
             cx: destNode.x,
             cy: destNode.y,
             r: 28,
-            fill: theme.soft,
-            'fill-opacity': 0.6,
+            fill: lastIsDark ? theme.darkSoft : theme.soft,
+            'fill-opacity': lastIsDark ? 0.8 : 0.6,
             stroke: theme.main,
             'stroke-width': 3.8
           }));
@@ -619,7 +724,7 @@
             cy: destNode.y,
             r: 22,
             fill: 'none',
-            stroke: INK,
+            stroke: palette.hoverStroke,
             'stroke-width': 1.6
           }));
         }

@@ -62,6 +62,12 @@
   var DIAG_FROM_10_ROUTE = [25, 26, 22, 27, 28, 0];
   var DIAG_FROM_22_ROUTE = [27, 28, 0];
 
+  var BACK_MAP = {
+    1: 0, 2: 1, 3: 2, 4: 3, 5: 4, 6: 5, 7: 6, 8: 7, 9: 8, 10: 9,
+    11: 10, 12: 11, 13: 12, 14: 13, 16: 15, 17: 16, 18: 17, 19: 18,
+    20: 5, 21: 20, 23: 22, 24: 23, 25: 10, 26: 25, 27: 22, 28: 27
+  };
+
   function getNode(id) {
     return NODES[id] || null;
   }
@@ -74,14 +80,49 @@
   }
 
   /**
-   * Computes exact Yutnori movement path and destination.
+   * Computes exact Yutnori movement path, destination, and arrivalPrevNode.
    * @param {'reserve'|number} fromNode
-   * @param {number} steps 1..5
-   * @returns {{ path: number[], destination: number | 'FINISH' }}
+   * @param {number} steps -1 (백도) or 1..5
+   * @param {number|null} [prevNode] Previous node before arriving at fromNode (used for 백도 at junctions 0, 15, 22)
+   * @returns {{ path: number[], destination: number | 'FINISH', arrivalPrevNode: number | null } | null}
    */
-  function computeMove(fromNode, steps) {
+  function computeMove(fromNode, steps, prevNode) {
+    if (steps === -1) {
+      if (fromNode === 'reserve') return null;
+
+      var backNode;
+      if (fromNode === 22) {
+        backNode = prevNode === 26 ? 26 : 21;
+      } else if (fromNode === 15) {
+        backNode = prevNode === 24 ? 24 : 14;
+      } else if (fromNode === 0) {
+        backNode = prevNode === 28 ? 28 : 19;
+      } else {
+        backNode = BACK_MAP[fromNode];
+      }
+
+      if (backNode === undefined) return null;
+
+      var nextPrev;
+      if (backNode === 22) {
+        nextPrev = fromNode === 27 ? 26 : 21;
+      } else if (backNode === 15) {
+        nextPrev = 14;
+      } else if (backNode === 0) {
+        nextPrev = 19;
+      } else {
+        nextPrev = BACK_MAP[backNode] !== undefined ? BACK_MAP[backNode] : 0;
+      }
+
+      return {
+        path: [backNode],
+        destination: backNode,
+        arrivalPrevNode: nextPrev
+      };
+    }
+
     if (fromNode === 0) {
-      return { path: [], destination: 'FINISH' };
+      return { path: [], destination: 'FINISH', arrivalPrevNode: null };
     }
 
     var route;
@@ -120,13 +161,18 @@
     var targetIndex = startIndex + steps;
     if (targetIndex >= route.length) {
       var pathToFinish = route.slice(startIndex + 1);
-      return { path: pathToFinish, destination: 'FINISH' };
+      return { path: pathToFinish, destination: 'FINISH', arrivalPrevNode: null };
     }
 
     var path = route.slice(startIndex + 1, targetIndex + 1);
+    var arrivalPrevNode = path.length >= 2
+      ? path[path.length - 2]
+      : (fromNode === 'reserve' ? 0 : fromNode);
+
     return {
       path: path,
-      destination: route[targetIndex]
+      destination: route[targetIndex],
+      arrivalPrevNode: arrivalPrevNode
     };
   }
 

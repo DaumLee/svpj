@@ -12,8 +12,10 @@
       top: '#60A5FA',
       side: '#1D4ED8',
       soft: '#EFF6FF',
+      darkSoft: 'rgba(37, 99, 235, 0.22)',
       border: '#3B82F6',
       text: '#1E3A8A',
+      darkText: '#93C5FD',
       solidText: '#FFFFFF'
     },
     {
@@ -24,8 +26,10 @@
       top: '#F87171',
       side: '#B91C1C',
       soft: '#FEF2F2',
+      darkSoft: 'rgba(220, 38, 38, 0.22)',
       border: '#EF4444',
       text: '#991B1B',
+      darkText: '#FCA5A5',
       solidText: '#FFFFFF'
     },
     {
@@ -36,8 +40,10 @@
       top: '#FEF08A',
       side: '#CA8A04',
       soft: '#FEF9C3',
+      darkSoft: 'rgba(234, 179, 8, 0.22)',
       border: '#CA8A04',
       text: '#713F12',
+      darkText: '#FDE047',
       solidText: '#422006'
     },
     {
@@ -48,13 +54,16 @@
       top: '#4ADE80',
       side: '#15803D',
       soft: '#F0FDF4',
+      darkSoft: 'rgba(22, 163, 74, 0.22)',
       border: '#22C55E',
       text: '#14532D',
+      darkText: '#86EFAC',
       solidText: '#FFFFFF'
     }
   ];
 
   var ROLL_NAMES = {
+    '-1': '백도',
     1: '도',
     2: '개',
     3: '걸',
@@ -106,8 +115,9 @@
     }
 
     function configure(options) {
-      state.config.teamCount = Number(options.teamCount);
-      state.config.piecesPerTeam = Number(options.piecesPerTeam);
+      var rawTeams = Number(options.teamCount) || 2;
+      state.config.teamCount = Math.min(4, Math.max(2, rawTeams));
+      state.config.piecesPerTeam = Math.min(6, Math.max(1, Number(options.piecesPerTeam) || 4));
       state.config.mode = options.mode === 'neo' ? 'neo' : 'classic';
       state.config.angelNode = null;
       state.config.devilNode = null;
@@ -187,7 +197,7 @@
       if (!cfg || typeof cfg !== 'object') return false;
       var tc = Number(cfg.teamCount);
       var ppt = Number(cfg.piecesPerTeam);
-      if (!Number.isInteger(tc) || tc < 1 || tc > 4) return false;
+      if (!Number.isInteger(tc) || tc < 2 || tc > 4) return false;
       if (!Number.isInteger(ppt) || ppt < 1 || ppt > 6) return false;
       if (cfg.mode !== 'classic' && cfg.mode !== 'neo') return false;
 
@@ -217,16 +227,22 @@
 
       var maxId = 0;
       for (var i = 0; i < state.pendingRolls.length; i++) {
-        if (state.pendingRolls[i] && Number(state.pendingRolls[i].id) > maxId) {
-          maxId = Number(state.pendingRolls[i].id);
+        if (state.pendingRolls[i]) {
+          state.pendingRolls[i].used = Boolean(state.pendingRolls[i].used);
+          if (Number(state.pendingRolls[i].id) > maxId) {
+            maxId = Number(state.pendingRolls[i].id);
+          }
         }
       }
       for (var h = 0; h < state.history.length; h++) {
         var hRolls = state.history[h] && state.history[h].pendingRolls;
         if (Array.isArray(hRolls)) {
           for (var j = 0; j < hRolls.length; j++) {
-            if (hRolls[j] && Number(hRolls[j].id) > maxId) {
-              maxId = Number(hRolls[j].id);
+            if (hRolls[j]) {
+              hRolls[j].used = Boolean(hRolls[j].used);
+              if (Number(hRolls[j].id) > maxId) {
+                maxId = Number(hRolls[j].id);
+              }
             }
           }
         }
@@ -241,6 +257,7 @@
       if (state.selectedTeamId !== teamId) {
         state.selectedTeamId = teamId;
         state.pendingRolls = [];
+        state.history = [];
       }
       return true;
     }
@@ -248,7 +265,7 @@
     function addRoll(roll) {
       var num = Number(roll);
       if (!ROLL_NAMES[num] || state.phase !== 'playing') return null;
-      var entry = { id: nextRollId++, roll: num };
+      var entry = { id: nextRollId++, roll: num, used: false };
       state.pendingRolls.push(entry);
       return entry;
     }
@@ -256,6 +273,7 @@
     function removeRoll(rollId) {
       for (var i = 0; i < state.pendingRolls.length; i++) {
         if (state.pendingRolls[i].id === rollId) {
+          if (state.pendingRolls[i].used) return false;
           state.pendingRolls.splice(i, 1);
           return true;
         }
@@ -264,7 +282,16 @@
     }
 
     function clearRolls() {
-      state.pendingRolls = [];
+      state.pendingRolls = state.pendingRolls.filter(function (r) {
+        return Boolean(r.used);
+      });
+    }
+
+    function hasUnusedRolls() {
+      for (var i = 0; i < state.pendingRolls.length; i++) {
+        if (!state.pendingRolls[i].used) return true;
+      }
+      return false;
     }
 
     function getTeamTheme(teamId) {
@@ -273,15 +300,16 @@
 
     function getAvailableActions(teamId, roll) {
       var team = state.teams[teamId];
-      if (!team || team.rank !== null || !roll || state.phase !== 'playing') {
+      if (!team || team.rank !== null || !ROLL_NAMES[roll] || state.phase !== 'playing') {
         return [];
       }
 
       var actions = [];
       var isNeo = state.config.mode === 'neo';
 
-      function buildAction(kind, fromNode, movingCount) {
-        var move = Board.computeMove(fromNode, roll);
+      function buildAction(kind, fromNode, movingCount, prevNode) {
+        var move = Board.computeMove(fromNode, roll, prevNode);
+        if (!move) return null;
         var dest = move.destination;
         var isFinish = dest === 'FINISH';
         var isAngel = isNeo && !isFinish && dest === state.config.angelNode;
@@ -301,6 +329,7 @@
           movingCount: movingCount,
           path: move.path,
           destination: dest,
+          arrivalPrevNode: move.arrivalPrevNode,
           isFinish: isFinish,
           isAngel: isAngel,
           isDevil: isDevil,
@@ -309,8 +338,9 @@
         };
       }
 
-      if (team.reserve > 0) {
-        actions.push(buildAction('spawn', 'reserve', 1));
+      if (roll > 0 && team.reserve > 0) {
+        var spawnAct = buildAction('spawn', 'reserve', 1, null);
+        if (spawnAct) actions.push(spawnAct);
       }
 
       var nodeIds = Object.keys(state.boardPieces)
@@ -321,7 +351,8 @@
         var nodeId = nodeIds[i];
         var piece = state.boardPieces[nodeId];
         if (piece && piece.teamId === teamId) {
-          actions.push(buildAction('move', nodeId, piece.count));
+          var moveAct = buildAction('move', nodeId, piece.count, piece.prevNode);
+          if (moveAct) actions.push(moveAct);
         }
       }
 
@@ -339,6 +370,7 @@
 
       for (var i = 0; i < state.pendingRolls.length; i++) {
         var entry = state.pendingRolls[i];
+        if (entry.used) continue;
         var actions = getAvailableActions(teamId, entry.roll);
         for (var j = 0; j < actions.length; j++) {
           var act = actions[j];
@@ -365,6 +397,7 @@
 
       var checkedRolls = {};
       for (var i = 0; i < state.pendingRolls.length; i++) {
+        if (state.pendingRolls[i].used) continue;
         var r = state.pendingRolls[i].roll;
         if (checkedRolls[r]) continue;
         checkedRolls[r] = true;
@@ -400,8 +433,9 @@
       var team = state.teams[action.teamId];
       if (!team || team.rank !== null) return null;
 
-      // Save snapshot for Undo
+      // Save snapshot for Undo (strictly scoped to actingTeamId)
       state.history.push(cloneData({
+        actingTeamId: team.id,
         phase: state.phase,
         teams: state.teams,
         boardPieces: state.boardPieces,
@@ -465,23 +499,31 @@
 
         if (state.boardPieces[action.destination]) {
           state.boardPieces[action.destination].count += movingCount;
+          state.boardPieces[action.destination].prevNode = action.arrivalPrevNode !== undefined ? action.arrivalPrevNode : null;
         } else {
           state.boardPieces[action.destination] = {
             teamId: team.id,
-            count: movingCount
+            count: movingCount,
+            prevNode: action.arrivalPrevNode !== undefined ? action.arrivalPrevNode : null
           };
         }
       }
 
-      // Remove consumed roll from pendingRolls
-      var removed = false;
+      // Mark consumed roll as used (checkmark) instead of deleting it
+      var marked = false;
       if (action.rollId !== undefined && action.rollId !== null) {
-        removed = removeRoll(action.rollId);
+        for (var mIdx = 0; mIdx < state.pendingRolls.length; mIdx++) {
+          if (state.pendingRolls[mIdx].id === action.rollId && !state.pendingRolls[mIdx].used) {
+            state.pendingRolls[mIdx].used = true;
+            marked = true;
+            break;
+          }
+        }
       }
-      if (!removed) {
+      if (!marked) {
         for (var pIdx = 0; pIdx < state.pendingRolls.length; pIdx++) {
-          if (state.pendingRolls[pIdx].roll === action.roll) {
-            state.pendingRolls.splice(pIdx, 1);
+          if (state.pendingRolls[pIdx].roll === action.roll && !state.pendingRolls[pIdx].used) {
+            state.pendingRolls[pIdx].used = true;
             break;
           }
         }
@@ -493,6 +535,7 @@
         team.rank = state.finishOrder.length;
         event.message = team.name + ' ' + team.rank + '위 완주 성공!';
         state.pendingRolls = [];
+        state.history = [];
 
         var requiredFinishes = Math.max(1, state.config.teamCount - 1);
         if (state.finishOrder.length >= requiredFinishes) {
@@ -516,8 +559,14 @@
       return event;
     }
 
+    function canUndo() {
+      if (state.phase !== 'playing' || state.history.length === 0) return false;
+      var top = state.history[state.history.length - 1];
+      return top.actingTeamId === state.selectedTeamId;
+    }
+
     function undo() {
-      if (state.history.length === 0) return false;
+      if (!canUndo()) return false;
       var prev = state.history.pop();
       state.phase = prev.phase;
       state.teams = prev.teams;
@@ -548,11 +597,13 @@
       addRoll: addRoll,
       removeRoll: removeRoll,
       clearRolls: clearRolls,
+      hasUnusedRolls: hasUnusedRolls,
       getTeamTheme: getTeamTheme,
       getAvailableActions: getAvailableActions,
       getActionsForTarget: getActionsForTarget,
       getReachableTargetNodes: getReachableTargetNodes,
       executeAction: executeAction,
+      canUndo: canUndo,
       undo: undo,
       getScoreboard: getScoreboard,
       exportState: exportState,

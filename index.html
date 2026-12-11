@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="description" content="16:9 윷놀이 판 그래픽과 팀별 예비 말, 도·개·걸·윷·모 결과 입력 및 네오 윷놀이 모드를 지원하는 웹 보드" />
   <meta name="theme-color" content="#111110" />
-  <title>윷놀이 보드 — 클래식 &amp; 네오 윷놀이</title>
+  <title>네오 윷놀이</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@500&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" />
@@ -14,6 +14,9 @@
 <body>
   <div class="viewport-wrap">
     <div id="stage" class="stage-16-9">
+      <button type="button" id="theme-toggle-btn" class="theme-toggle" aria-label="다크모드 전환" aria-pressed="false" title="라이트/다크 모드 전환">
+        <span class="theme-toggle-thumb" aria-hidden="true"></span>
+      </button>
       <!-- Main Split View: Left Big Board + Right Unified Side Column -->
       <main class="main-layout">
         <!-- Left: Large Yutnori Board -->
@@ -76,52 +79,44 @@
           <div id="playing-panels" class="playing-panels">
             <!-- Upper-Right: Reserve Pieces -->
             <section class="reserve-section" aria-label="팀별 예비칸">
-              <div class="section-header-row">
-                <h2>예비칸 (미출발 말)</h2>
-              </div>
               <div id="reserve-list" class="reserve-list"></div>
             </section>
 
             <!-- Lower-Right: Team Select, Yut Result Input, Possible Actions -->
             <section id="action-panel" class="action-section" aria-label="결과 입력 및 가능한 행동">
               <div class="control-block">
-                <span class="block-label">팀 선택</span>
                 <div id="team-selector" class="team-selector" role="group" aria-label="팀 선택"></div>
               </div>
 
               <div class="control-block">
-                <span class="block-label">윷 결과 입력</span>
                 <div id="yut-buttons" class="yut-buttons" role="group" aria-label="윷 결과">
-                  <button type="button" class="yut-btn" data-roll="1">도 <small>1</small></button>
-                  <button type="button" class="yut-btn" data-roll="2">개 <small>2</small></button>
-                  <button type="button" class="yut-btn" data-roll="3">걸 <small>3</small></button>
-                  <button type="button" class="yut-btn" data-roll="4">윷 <small>4</small></button>
-                  <button type="button" class="yut-btn" data-roll="5">모 <small>5</small></button>
+                  <button type="button" class="yut-btn" data-roll="1">도</button>
+                  <button type="button" class="yut-btn" data-roll="2">개</button>
+                  <button type="button" class="yut-btn" data-roll="3">걸</button>
+                  <button type="button" class="yut-btn" data-roll="4">윷</button>
+                  <button type="button" class="yut-btn" data-roll="5">모</button>
+                  <button type="button" class="yut-btn yut-btn-back" data-roll="-1">백도</button>
                 </div>
               </div>
 
               <div class="queued-rolls-section">
                 <div class="queued-header">
                   <div class="queued-title-group">
-                    <span class="block-label">쌓인 행동</span>
-                    <span id="actions-team-badge" class="actions-team-badge">1팀</span>
+                    <span class="block-label">행동</span>
                   </div>
                   <button type="button" id="clear-rolls-btn" class="clear-rolls-btn hidden">초기화</button>
                 </div>
-                <div id="queued-rolls-list" class="queued-rolls-list">
-                  <span class="queued-empty">도·개·걸·윷·모를 눌러 행동을 쌓으세요.</span>
-                </div>
+                <div id="queued-rolls-list" class="queued-rolls-list"></div>
               </div>
 
               <div class="target-confirm-section">
                 <div id="target-confirm-body" class="target-confirm-body">
-                  <div class="actions-empty">도·개·걸·윷·모를 쌓은 뒤 왼쪽 판에서 이동할 칸을 클릭하세요.</div>
+                  <div class="actions-empty">이동할 칸을 클릭하세요.</div>
                 </div>
               </div>
 
               <div class="panel-footer">
                 <button type="button" id="undo-btn" class="btn btn-subtle" disabled>↩ 되돌리기</button>
-                <button type="button" id="reset-btn" class="btn btn-subtle">처음으로</button>
               </div>
             </section>
           </div>
@@ -138,7 +133,6 @@
           <div class="setup-group">
             <label class="setup-label">팀 수</label>
             <div id="setup-team-count" class="option-pills" role="group" aria-label="팀 개수">
-              <button type="button" class="option-pill" data-value="1">1팀</button>
               <button type="button" class="option-pill active" data-value="2">2팀</button>
               <button type="button" class="option-pill" data-value="3">3팀</button>
               <button type="button" class="option-pill" data-value="4">4팀</button>
@@ -203,9 +197,9 @@
     </div>
   </div>
 
-  <script src="js/board.js"></script>
-  <script src="js/game.js"></script>
-  <script src="js/renderer.js"></script>
-  <script src="js/app.js"></script>
+  <script charset="UTF-8" src="js/board.js"></script>
+  <script charset="UTF-8" src="js/game.js"></script>
+  <script charset="UTF-8" src="js/renderer.js"></script>
+  <script charset="UTF-8" src="js/app.js"></script>
 </body>
 </html>
